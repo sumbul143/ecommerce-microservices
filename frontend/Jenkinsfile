@@ -1,0 +1,114 @@
+pipeline {
+    agent any
+
+    tools {
+        nodejs 'Node-20'
+    }
+
+    environment {
+        SERVICE_NAME    = 'frontend'
+        SERVICE_PORT    = '80'
+        AWS_REGION      = credentials('aws-region')
+        AWS_ACCOUNT_ID  = credentials('aws-account-id')
+        ECR_REGISTRY    = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+        IMAGE_TAG       = "${env.GIT_COMMIT?.take(8) ?: 'latest'}"
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timestamps()
+        timeout(time: 20, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+    }
+
+    parameters {
+        booleanParam(name: 'SKIP_LINT',        defaultValue: false, description: 'Skip ESLint checks')
+        booleanParam(name: 'DEPLOY_TO_EKS',    defaultValue: false, description: 'Deploy to EKS after build')
+        string(name: 'VITE_API_BASE_URL',      defaultValue: '/api', description: 'API base URL for production build')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Lint') {
+            when { expression { return !params.SKIP_LINT } }
+            steps {
+                dir('frontend') {
+                    sh 'npm run lint'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('frontend') {
+                    sh "VITE_API_BASE_URL=${params.VITE_API_BASE_URL} npm run build"
+                }
+            }
+        }
+
+        stage('Docker Build & Push') {
+            when {
+                anyOf { branch 'main'; branch 'master' }
+            }
+            steps {
+                script {
+                    sh "aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}"
+                    sh """
+                        aws ecr describe-repositories --repository-names ecommerce/${SERVICE_NAME} --region ${AWS_REGION} 2>/dev/null || \
+                        aws ecr create-repository --repository-name ecommerce/${SERVICE_NAME} --image-scanning-configuration scanOnPush=true --region ${AWS_REGION}
+
+                        docker build \
+                            -f frontend/Dockerfile \
+                            --build-arg VITE_API_BASE_URL=${params.VITE_API_BASE_URL} \
+                            -t ${ECR_REGISTRY}/ecommerce/${SERVICE_NAME}:${IMAGE_TAG} \
+                            -t ${ECR_REGISTRY}/ecommerce/${SERVICE_NAME}:latest \
+                            frontend/
+
+                        docker push ${ECR_REGISTRY}/ecommerce/${SERVICE_NAME}:${IMAGE_TAG}
+                        docker push ${ECR_REGISTRY}/ecommerce/${SERVICE_NAME}:latest
+                    """
+                }
+            }
+        }
+
+        stage('Deploy to EKS') {
+            when {
+                allOf {
+                    expression { return params.DEPLOY_TO_EKS }
+                    anyOf { branch 'main'; branch 'master' }
+                }
+            }
+            steps {
+                withCredentials([string(credentialsId: 'eks-cluster-name', variable: 'EKS_CLUSTER')]) {
+                    sh """
+                        aws eks update-kubeconfig --name \${EKS_CLUSTER} --region ${AWS_REGION}
+                        export ECR_REGISTRY=${ECR_REGISTRY}
+                        export IMAGE_TAG=${IMAGE_TAG}
+                        envsubst < k8s/services/${SERVICE_NAME}.yaml | kubectl apply -f -
+                        kubectl rollout status deployment/${SERVICE_NAME} --namespace=ecommerce --timeout=300s
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        success { echo "SUCCESS: ${SERVICE_NAME} build #${env.BUILD_NUMBER}" }
+        failure { echo "FAILED: ${SERVICE_NAME} build #${env.BUILD_NUMBER}" }
+        always  { cleanWs() }
+    }
+}
