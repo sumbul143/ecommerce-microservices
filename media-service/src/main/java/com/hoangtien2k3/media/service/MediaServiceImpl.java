@@ -1,5 +1,6 @@
 package com.hoangtien2k3.media.service;
 
+import com.hoangtien2k3.media.config.YasConfig;
 import com.hoangtien2k3.media.mapper.MediaVmMapper;
 import com.hoangtien2k3.media.model.Media;
 import com.hoangtien2k3.media.model.dto.MediaDto;
@@ -25,6 +26,7 @@ public class MediaServiceImpl implements MediaService {
     private final MediaVmMapper mediaVmMapper;
     private final MediaRepository mediaRepository;
     private final FileSystemRepository fileSystemRepository;
+    private final YasConfig hoangtien2k3Config;
 
     @Override
     @SneakyThrows

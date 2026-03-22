@@ -1,12 +1,8 @@
-## start with a base image
-FROM maven:latest
-VOLUME /tmp
-ARG PROJECT_VERSION=0.0.1
-RUN mkdir -p /home/app
-WORKDIR /home/app
-ENV SPRING_PROFILES_ACTIVE application
-COPY ./ .
-ADD target/api-gateway-0.0.1-SNAPSHOT.jar api-gateway-0.0.1-SNAPSHOT.jar
+FROM eclipse-temurin:17-jre-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY target/api-gateway-1.0-SNAPSHOT.jar app.jar
+RUN chown appuser:appgroup app.jar
+USER appuser
 EXPOSE 8888
-ENTRYPOINT ["java", "-jar", "api-gateway-0.0.1-SNAPSHOT.jar"]
-CMD ["mvn", "spring-boot:run"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

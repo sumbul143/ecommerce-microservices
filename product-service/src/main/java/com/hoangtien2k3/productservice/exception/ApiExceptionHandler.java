@@ -7,6 +7,7 @@ import java.util.Objects;
 import com.hoangtien2k3.productservice.exception.payload.ExceptionMessage;
 import com.hoangtien2k3.productservice.exception.wrapper.CategoryNotFoundException;
 import com.hoangtien2k3.productservice.exception.wrapper.ProductNotFoundException;
+import com.hoangtien2k3.productservice.exception.wrapper.SupplierNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,8 +18,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 @ControllerAdvice
+@Component("productApiExceptionHandler")
 @Slf4j
 @RequiredArgsConstructor
 public class ApiExceptionHandler {
@@ -43,7 +46,7 @@ public class ApiExceptionHandler {
                                 badRequest);
         }
 
-        @ExceptionHandler(value = { CategoryNotFoundException.class, ProductNotFoundException.class, })
+        @ExceptionHandler(value = { CategoryNotFoundException.class, ProductNotFoundException.class, SupplierNotFoundException.class })
         public <T extends RuntimeException> ResponseEntity<ExceptionMessage> handleApiRequestException(final T e) {
                 log.info("**ApiExceptionHandler controller, handle API request*\n");
                 final var badRequest = HttpStatus.BAD_REQUEST;

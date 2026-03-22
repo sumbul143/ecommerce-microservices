@@ -22,4 +22,8 @@ public interface OrderService {
     Mono<Void> deleteById(final Integer orderId);
 
     Boolean existsByOrderId(Integer orderId);
+
+    Mono<Void> confirmOrder(Integer orderId);
+
+    Mono<Void> cancelOrder(Integer orderId);
 }

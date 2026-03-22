@@ -54,5 +54,10 @@ public final class Order extends AbstractMappedEntity {
     @JoinColumn(name = "cart_id")
     private Cart cart;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "order_status")
+    @Builder.Default
+    private OrderStatus orderStatus = OrderStatus.PENDING;
+
 }
 

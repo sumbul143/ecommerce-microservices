@@ -1,5 +1,5 @@
 server:
-  port: 8083
+  port: 8093
 
 spring:
   application:
@@ -13,8 +13,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${MAIL_USERNAME:hoangtien2k3qx1@gmail.com}
-    password: ${MAIL_PASSWORD:uvbskgpuchmgtlbp}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
     properties:
       mail:
         smtp:
@@ -35,12 +35,18 @@ spring:
       port: ${MONGO_PORT:27017}
       database: notificationservice
 
-  # SLEUTH & ZIPKIN
   zipkin:
     base-url: ${ZIPKIN_URL:http://localhost:9411}
   sleuth:
     sampler:
       probability: 1.0
+
+kafka:
+  bootstrap:
+    servers: ${KAFKA_SERVERS:localhost:9092}
+
+jwt:
+  secret: ${JWT_SECRET:L8KwmXTT/ByT7e9ZiO0s5cGedE7cSfS5YKpC0Qn/qO8=}
 
 payment:
   kafka:

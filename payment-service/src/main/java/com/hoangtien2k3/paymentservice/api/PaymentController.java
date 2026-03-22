@@ -45,7 +45,7 @@ public class PaymentController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Mono<ResponseEntity<List<PaymentDto>>> findAll() {
         log.info("*** PaymentDto List, controller; fetch all categories *");
         return paymentService.findAll()
@@ -59,7 +59,7 @@ public class PaymentController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping("/all")
-    @PreAuthorize("hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Mono<ResponseEntity<Page<PaymentDto>>> findAll(@RequestParam(defaultValue = "0") int page,
                                                           @RequestParam(defaultValue = "10") int size,
                                                           @RequestParam(defaultValue = "paymentId") String sortBy,
@@ -75,7 +75,7 @@ public class PaymentController {
             @ApiResponse(code = 404, message = "Payment not found", response = ResponseEntity.class)
     })
     @GetMapping("/{paymentId}")
-    @PreAuthorize("hasAuthority('USER') or hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Mono<PaymentDto>> findById(@PathVariable("paymentId")
                                                      @NotBlank(message = "Input must not be blank")
                                                      @Valid final String paymentId) {
@@ -96,10 +96,9 @@ public class PaymentController {
             @ApiResponse(code = 500, message = "Internal Server Error", response = ResponseEntity.class)
     })
     @PostMapping
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<PaymentDto>> save(@RequestBody
-                                                 @NotNull(message = "Input must not be NULL!")
-                                                 @Valid final PaymentDto paymentDto) {
+                                                 final PaymentDto paymentDto) {
         log.info("*** PaymentDto, resource; save payments *");
         return paymentService.save(paymentDto)
                 .map(ResponseEntity::ok)
@@ -112,7 +111,7 @@ public class PaymentController {
             @ApiResponse(code = 404, message = "Payment not found", response = ResponseEntity.class)
     })
     @PutMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Mono<ResponseEntity<PaymentDto>> update(@RequestBody
                                                    @NotNull(message = "Input must not be NULL")
                                                    @Valid final PaymentDto paymentDto) {
@@ -129,7 +128,7 @@ public class PaymentController {
             @ApiResponse(code = 404, message = "Payment not found", response = ResponseEntity.class)
     })
     @PutMapping("/{paymentId}")
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<PaymentDto>> update(@PathVariable("paymentId")
                                                    @NotBlank(message = "Input must not be blank")
                                                    @Valid final Integer paymentId,
@@ -148,7 +147,7 @@ public class PaymentController {
             @ApiResponse(code = 404, message = "Payment not found", response = ResponseEntity.class)
     })
     @DeleteMapping("/{paymentId}")
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<Boolean>> deleteById(@PathVariable("paymentId") final Integer paymentId) {
         log.info("*** Boolean, resource; delete payment by id *");
         return paymentService.deleteById(paymentId)

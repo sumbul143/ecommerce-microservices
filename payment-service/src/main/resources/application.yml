@@ -16,7 +16,7 @@ spring:
       ddl-auto: update
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQL5Dialect
+        dialect: org.hibernate.dialect.MySQLDialect
         use_sql_comments: false
         format_sql: false
 
@@ -41,6 +41,10 @@ spring:
 payment:
   kafka:
     consumer-group-id: payment-groupId
+
+kafka:
+  bootstrap:
+    servers: ${KAFKA_SERVERS:localhost:9092}
 
 jwt:
   secret: ${JWT_SECRET:L8KwmXTT/ByT7e9ZiO0s5cGedE7cSfS5YKpC0Qn/qO8=}

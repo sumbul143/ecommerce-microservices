@@ -1,6 +1,8 @@
-FROM eclipse-temurin:21-jre-alpine
-RUN apk add --no-cache bash
-COPY target/search*.jar app.jar
-COPY wait-for-it.sh wait-for-it.sh
-RUN chmod +x wait-for-it.sh
-ENTRYPOINT ["java", "-jar", "/app.jar"]
+FROM eclipse-temurin:17-jre-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY target/search-service-1.0-SNAPSHOT.jar app.jar
+RUN chown appuser:appgroup app.jar
+USER appuser
+EXPOSE 8092
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.hoangtien2k3qx1</groupId>
 	<artifactId>favourite-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>${revision}</version>
 	<name>favourite-service</name>
 	<description>Favourite Service</description>
 	<properties>

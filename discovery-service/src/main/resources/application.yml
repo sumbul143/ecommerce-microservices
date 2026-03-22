@@ -13,3 +13,6 @@ eureka:
     fetch-registry: false
     serviceUrl:
       defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000

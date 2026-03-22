@@ -38,7 +38,7 @@ public class CartController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping
-    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('USER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public Mono<ResponseEntity<List<CartDto>>> findAll() {
         log.info("*** CartDto List, controller; fetch all categories *");
         return cartService.findAll()
@@ -52,7 +52,7 @@ public class CartController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping("/all")
-    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('USER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public Mono<ResponseEntity<Page<CartDto>>> findAll(@RequestParam(defaultValue = "0") int page,
                                                        @RequestParam(defaultValue = "10") int size,
                                                        @RequestParam(defaultValue = "cartId") String sortBy,
@@ -68,7 +68,7 @@ public class CartController {
             @ApiResponse(code = 404, message = "Cart not found", response = ResponseEntity.class)
     })
     @GetMapping("/{cartId}")
-    @PreAuthorize("hasAuthority('USER') or hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Mono<CartDto>> findById(@PathVariable("cartId")
                                                   @NotBlank(message = "Input must not be blank")
                                                   @Valid final String cartId) {
@@ -83,7 +83,7 @@ public class CartController {
             @ApiResponse(code = 500, message = "Internal Server Error", response = ResponseEntity.class)
     })
     @PostMapping
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<CartDto>> save(@RequestBody
                                               @NotNull(message = "Input must not be NULL!")
                                               @Valid final CartDto cartDto) {
@@ -99,7 +99,7 @@ public class CartController {
             @ApiResponse(code = 404, message = "Cart not found", response = ResponseEntity.class)
     })
     @PutMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Mono<ResponseEntity<CartDto>> update(@RequestBody
                                                 @NotNull(message = "Input must not be NULL")
                                                 @Valid final CartDto cartDto) {
@@ -115,7 +115,7 @@ public class CartController {
             @ApiResponse(code = 404, message = "Cart not found", response = ResponseEntity.class)
     })
     @PutMapping("/{cartId}")
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<CartDto>> update(@PathVariable("cartId")
                                                 @NotBlank(message = "Input must not be blank")
                                                 @Valid final String cartId,
@@ -134,7 +134,7 @@ public class CartController {
             @ApiResponse(code = 404, message = "Cart not found", response = ResponseEntity.class)
     })
     @DeleteMapping("/{cartId}")
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<Boolean>> deleteById(@PathVariable("cartId") final String cartId) {
         log.info("*** Boolean, resource; delete cart by id *");
         return cartService.deleteById(Integer.parseInt(cartId))

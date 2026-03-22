@@ -2,6 +2,8 @@ server:
   port: 8086
 
 spring:
+  main:
+    allow-bean-definition-overriding: true
   application:
     name: PRODUCT-SERVICE
 
@@ -33,6 +35,9 @@ eureka:
       defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
   instance:
     prefer-ip-address: true
+
+jwt:
+  secret: ${JWT_SECRET:L8KwmXTT/ByT7e9ZiO0s5cGedE7cSfS5YKpC0Qn/qO8=}
 
 management:
   endpoints:

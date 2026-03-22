@@ -36,7 +36,7 @@ public class OrderController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping
-    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('USER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public Mono<ResponseEntity<List<OrderDto>>> findAll() {
         log.info("*** OrderDto List, controller; fetch all orders *");
         return orderService.findAll()
@@ -50,7 +50,7 @@ public class OrderController {
             @ApiResponse(code = 204, message = "No content", response = ResponseEntity.class)
     })
     @GetMapping("/all")
-    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('USER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public Mono<ResponseEntity<Page<OrderDto>>> findAll(@RequestParam(defaultValue = "0") int page,
                                                         @RequestParam(defaultValue = "10") int size,
                                                         @RequestParam(defaultValue = "orderId") String sortBy,
@@ -66,7 +66,7 @@ public class OrderController {
             @ApiResponse(code = 404, message = "Order not found", response = ResponseEntity.class)
     })
     @GetMapping("/{orderId}")
-    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('USER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER')")
     public ResponseEntity<Mono<OrderDto>> findById(@PathVariable("orderId")
                                                    @NotBlank(message = "Input must not be blank")
                                                    @Valid final String orderId) {
@@ -80,7 +80,7 @@ public class OrderController {
             @ApiResponse(code = 500, message = "Internal Server Error", response = ResponseEntity.class)
     })
     @PostMapping
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<OrderDto>> save(@RequestBody
                                                @NotNull(message = "Input must not be NULL")
                                                @Valid final OrderDto orderDto) {
@@ -96,7 +96,7 @@ public class OrderController {
             @ApiResponse(code = 404, message = "Order not found", response = ResponseEntity.class)
     })
     @PutMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Mono<ResponseEntity<OrderDto>> update(@RequestBody
                                                  @NotNull(message = "Input must not be NULL")
                                                  @Valid final OrderDto orderDto) {
@@ -112,7 +112,7 @@ public class OrderController {
             @ApiResponse(code = 404, message = "Order not found", response = ResponseEntity.class)
     })
     @PutMapping("/{orderId}")
-    @PreAuthorize("hasAuthority('USER')")
+    @PreAuthorize("hasRole('USER')")
     public Mono<ResponseEntity<OrderDto>> update(@PathVariable("orderId")
                                                  @NotBlank(message = "Input must not be blank")
                                                  @Valid final String orderId,
@@ -131,7 +131,7 @@ public class OrderController {
             @ApiResponse(code = 404, message = "Order not found", response = ResponseEntity.class)
     })
     @DeleteMapping("/{orderId}")
-    @PreAuthorize("hasAuthority('USER') or hasAuthority('ADMIN')")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public Mono<ResponseEntity<Boolean>> deleteById(@PathVariable("orderId") final String orderId) {
         log.info("*** Boolean, resource; delete order by id *");
         this.orderService.deleteById(Integer.parseInt(orderId));

@@ -88,7 +88,9 @@ public class CsvExporter {
             Object value = getter.invoke(data);
 
             if (!Objects.isNull(value) && value instanceof List) {
-                return ("[" + String.join("|", (List<String>) value) + "]");
+                @SuppressWarnings("unchecked")
+                List<String> listValue = (List<String>) value;
+                return ("[" + String.join("|", listValue) + "]");
             }
 
             return value != null ? value.toString() : StringUtils.EMPTY;

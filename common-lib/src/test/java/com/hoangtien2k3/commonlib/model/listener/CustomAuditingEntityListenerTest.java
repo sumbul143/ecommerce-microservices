@@ -26,7 +26,9 @@ class CustomAuditingEntityListenerTest {
     @BeforeEach
     void setUp() {
         entity = mock(AbstractAuditEntity.class);
-        auditingHandlerFactory = mock(ObjectFactory.class);
+        @SuppressWarnings("unchecked")
+        ObjectFactory<AuditingHandler> factory = mock(ObjectFactory.class);
+        auditingHandlerFactory = factory;
         auditingHandler = mock(AuditingHandler.class);
         when(auditingHandlerFactory.getObject()).thenReturn(auditingHandler);
         listener = new CustomAuditingEntityListener(auditingHandlerFactory);

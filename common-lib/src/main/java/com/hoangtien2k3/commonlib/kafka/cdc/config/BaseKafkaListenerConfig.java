@@ -39,12 +39,14 @@ public abstract class BaseKafkaListenerConfig<K, V> {
      *
      * @return concurrentKafkaListenerContainerFactory {@link ConcurrentKafkaListenerContainerFactory}.
      */
+    @SuppressWarnings("unchecked")
     public ConcurrentKafkaListenerContainerFactory<K, V> kafkaListenerContainerFactory() {
         var factory = new ConcurrentKafkaListenerContainerFactory<K, V>();
         factory.setConsumerFactory(typeConsumerFactory(keyType, valueType));
         return factory;
     }
 
+    @SuppressWarnings("unchecked")
     private ConsumerFactory<K, V> typeConsumerFactory(Class<K> keyClazz, Class<V> valueClazz) {
         Map<String, Object> props = buildConsumerProperties();
         // wrapper in case serialization/deserialization occur

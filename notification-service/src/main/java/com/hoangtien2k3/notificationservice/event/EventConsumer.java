@@ -34,7 +34,7 @@ public class EventConsumer {
         this.paymentService = paymentService;
         this.eventProducer = eventProducer;
         subscribeToTopic(receiverOptions, KafkaConstant.PROFILE_ONBOARDING_TOPIC, this::sendEmailKafkaOnboarding);
-        subscribeToTopic(receiverOptions, KafkaConstant.STATUS_PAYMENT_SUCCESSFUL, this::paymentOrderKafkaOnboarding);
+        subscribeToTopic(receiverOptions, KafkaConstant.PAYMENT_COMPLETED_TOPIC, this::paymentOrderKafkaOnboarding);
     }
 
     private void subscribeToTopic(ReceiverOptions<String, String> receiverOptions, String topic, Consumer<ReceiverRecord<String, String>> handler) {

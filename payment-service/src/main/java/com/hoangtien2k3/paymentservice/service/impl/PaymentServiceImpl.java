@@ -5,6 +5,8 @@ import com.hoangtien2k3.paymentservice.constant.KafkaConstant;
 import com.hoangtien2k3.paymentservice.dto.KafkaPaymentDto;
 import com.hoangtien2k3.paymentservice.dto.OrderDto;
 import com.hoangtien2k3.paymentservice.dto.PaymentDto;
+import com.hoangtien2k3.paymentservice.dto.SagaPaymentRequestDto;
+import com.hoangtien2k3.paymentservice.dto.SagaPaymentResultDto;
 import com.hoangtien2k3.paymentservice.dto.UserDto;
 import com.hoangtien2k3.paymentservice.event.EventProducer;
 import com.hoangtien2k3.paymentservice.exception.wrapper.PaymentNotFoundException;
@@ -13,6 +15,7 @@ import com.hoangtien2k3.paymentservice.repository.PaymentRepository;
 import com.hoangtien2k3.paymentservice.security.JwtTokenFilter;
 import com.hoangtien2k3.paymentservice.service.CallAPI;
 import com.hoangtien2k3.paymentservice.service.PaymentService;
+import com.hoangtien2k3.paymentservice.entity.PaymentStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -177,6 +180,44 @@ public class PaymentServiceImpl implements PaymentService {
     public Mono<Void> deleteById(Integer paymentId) {
         log.info("Void, service; delete payment by id");
         return Mono.fromRunnable(() -> paymentRepository.deleteById(paymentId));
+    }
+
+    @Override
+    public Mono<Void> processFromSaga(SagaPaymentRequestDto request) {
+        log.info("Processing Saga payment for orderId={}", request.getOrderId());
+        return Mono.fromCallable(() -> {
+                    PaymentDto paymentDto = PaymentDto.builder()
+                            .isPayed(true)
+                            .paymentStatus(PaymentStatus.COMPLETED)
+                            .orderId(request.getOrderId())
+                            .userId(request.getUserId() != null ? Long.parseLong(request.getUserId()) : null)
+                            .amount(request.getAmount())
+                            .currency("INR")
+                            .build();
+                    return PaymentMappingHelper.map(paymentRepository.save(PaymentMappingHelper.map(paymentDto)));
+                })
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(savedPayment -> {
+                    SagaPaymentResultDto result = SagaPaymentResultDto.builder()
+                            .orderId(request.getOrderId())
+                            .success(true)
+                            .reason("Payment completed successfully")
+                            .build();
+                    return eventProducer.send(KafkaConstant.PAYMENT_COMPLETED_TOPIC, gson.toJson(result))
+                            .doOnSuccess(r -> log.info("Published paymentCompleted for orderId={}", request.getOrderId()))
+                            .then();
+                })
+                .onErrorResume(error -> {
+                    log.error("Saga payment failed for orderId={}: {}", request.getOrderId(), error.getMessage());
+                    SagaPaymentResultDto result = SagaPaymentResultDto.builder()
+                            .orderId(request.getOrderId())
+                            .success(false)
+                            .reason(error.getMessage())
+                            .build();
+                    return eventProducer.send(KafkaConstant.PAYMENT_FAILED_TOPIC, gson.toJson(result))
+                            .doOnSuccess(r -> log.info("Published paymentFailed for orderId={}", request.getOrderId()))
+                            .then();
+                });
     }
 
 }

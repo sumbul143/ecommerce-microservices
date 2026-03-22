@@ -10,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.stereotype.Component;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -20,15 +21,13 @@ import java.time.ZonedDateTime;
 import java.util.Objects;
 
 @ControllerAdvice
+@Component("userServiceApiExceptionHandler")
 @Slf4j
 @RequiredArgsConstructor
 public class ApiExceptionHandler {
 
-        @ExceptionHandler(value = {
-                        MethodArgumentNotValidException.class,
-                        HttpMessageNotReadableException.class
-        })
-        public <T extends BindException> ResponseEntity<ExceptionMessage> handleValidationException(final T e) {
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ExceptionMessage> handleValidationException(final MethodArgumentNotValidException e) {
                 log.info("ApiExceptionHandler controller, handle validation exception\n");
                 final var badRequest = HttpStatus.BAD_REQUEST;
 
@@ -36,6 +35,21 @@ public class ApiExceptionHandler {
                                 ExceptionMessage.builder()
                                                 .msg("*" + Objects.requireNonNull(e.getBindingResult().getFieldError())
                                                                 .getDefaultMessage() + "!**")
+                                                .httpStatus(badRequest)
+                                                .timestamp(ZonedDateTime
+                                                                .now(ZoneId.systemDefault()))
+                                                .build(),
+                                badRequest);
+        }
+
+        @ExceptionHandler(HttpMessageNotReadableException.class)
+        public ResponseEntity<ExceptionMessage> handleHttpMessageNotReadable(final HttpMessageNotReadableException e) {
+                log.error("JSON parse error: {}", e.getMessage());
+                final var badRequest = HttpStatus.BAD_REQUEST;
+
+                return new ResponseEntity<>(
+                                ExceptionMessage.builder()
+                                                .msg("Invalid request body: " + e.getMostSpecificCause().getMessage())
                                                 .httpStatus(badRequest)
                                                 .timestamp(ZonedDateTime
                                                                 .now(ZoneId.systemDefault()))

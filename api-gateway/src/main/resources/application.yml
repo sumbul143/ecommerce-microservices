@@ -2,11 +2,25 @@ server:
   port: 8080
 
 spring:
+  main:
+    web-application-type: reactive
   application:
     name: API-GATEWAY
 
   cloud:
     gateway:
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
       routes:
         # FAVOURITE-SERVICE
         - id: favourite-service
@@ -25,11 +39,6 @@ spring:
           uri: lb://NOTIFICATION-SERVICE
           predicates:
             - Path=/api/email/**
-
-        - id: notification-service-payments
-          uri: lb://NOTIFICATION-SERVICE
-          predicates:
-            - Path=/api/payments/**
 
         # ORDER-SERVICE
         - id: order-service-carts
@@ -58,6 +67,12 @@ spring:
           uri: lb://PRODUCT-SERVICE
           predicates:
             - Path=/api/products/**
+
+        # SEARCH-SERVICE
+        - id: search-service-storefront
+          uri: lb://SEARCH-SERVICE
+          predicates:
+            - Path=/storefront/**
 
         # SHIPPING-SERVICE
         - id: shipping-service

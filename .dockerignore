@@ -1,19 +1,40 @@
-_mydocs/
-_releases/
+# Version control
 .git/
-.yarn/cache/
+.gitignore
+.gitattributes
+
+# Build artifacts (keep target/*.jar, exclude the rest)
+**/target/classes/
+**/target/generated-sources/
+**/target/generated-test-sources/
+**/target/maven-status/
+**/target/surefire-reports/
+**/target/test-classes/
+**/target/*.original
+
+# Node / Frontend
+**/node_modules/
+frontend/.vite/
+frontend/dist/
+
+# IDE and OS files
 **/.DS_Store
-**/node_modules
-Assets/
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.settings/
+**/.project
+**/.classpath
+
+# Docker Compose (not needed inside image)
+docker-compose*.yml
+.env
+.env.*
+
+# Docs and logs
 docs/
-lerna-debug.log
-packages/app-cli/
-packages/app-clipper/
-packages/app-desktop/
-packages/app-mobile/
-packages/generator-joplin/
-packages/plugin-repo-cli/
-packages/server/db-*.sqlite
-packages/server/dist/
-packages/server/logs/
-packages/server/temp/
+*.log
+*.md
+
+# Test data
+**/src/test/

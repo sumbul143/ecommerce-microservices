@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.hoangtien2k3</groupId>
 	<artifactId>payment-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>${revision}</version>
 	<name>payment-service</name>
 	<description>Payment Service</description>
 	<properties>

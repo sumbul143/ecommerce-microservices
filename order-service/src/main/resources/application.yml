@@ -16,12 +16,20 @@ spring:
       ddl-auto: update
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQL8Dialect
+        dialect: org.hibernate.dialect.MySQLDialect
         use_sql_comments: false
         format_sql: false
 
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+
+kafka:
+  bootstrap:
+    servers: ${KAFKA_SERVERS:localhost:9092}
+
+order:
+  kafka:
+    consumer-group-id: order-groupId
 
   mvc:
     pathmatch:

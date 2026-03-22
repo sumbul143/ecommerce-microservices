@@ -1,5 +1,6 @@
 package com.hoangtien2k3.paymentservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -15,6 +16,7 @@ import java.io.Serializable;
 @Setter
 @Getter
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PaymentDto implements Serializable {
 
     @Serial
@@ -26,6 +28,9 @@ public class PaymentDto implements Serializable {
 
     private Integer orderId;
     private Long userId;
+
+    private Double amount;
+    private String currency;
 
     @JsonProperty("order")
     @JsonInclude(Include.NON_NULL)

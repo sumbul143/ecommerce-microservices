@@ -36,4 +36,10 @@ public class Payment extends AbstractMappedEntity implements Serializable {
     @Column(name = "payment_status")
     private PaymentStatus paymentStatus;
 
+    @Column(name = "amount")
+    private Double amount;
+
+    @Column(name = "currency")
+    private String currency;
+
 }

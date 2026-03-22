@@ -5,32 +5,48 @@ spring:
   application:
     name: USER-SERVICE
   
+  main:
+    allow-bean-definition-overriding: true
+  
   datasource:
-    url: jdbc:mysql://localhost:3306/userservice?useSSL=false&useUnicode=yes&characterEncoding=UTF-8&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3308/userservice?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=yes&characterEncoding=UTF-8&serverTimezone=UTC
     username: root
-    password: ${MYSQL_PASSWORD:12042003}
+    password: root_password
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      initialization-fail-timeout: 0
+      minimum-idle: 2
+      connection-timeout: 60000
+      
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create-drop
+    defer-datasource-initialization: true
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQL5Dialect
+        dialect: org.hibernate.dialect.MySQL8Dialect
         id:
           new_generator_mapping: false
         show_sql: false
         format_sql: false
     generate-ddl: false
+  
+  sql:
+    init:
+      mode: always
+      platform: mysql
 
   kafka:
-    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9094}
     producer:
       retries: 3
       batch-size: 16384
       buffer-memory: 33554432 # 32MB
 
   mvc:
+    async:
+      request-timeout: 120000
     hiddenmethod:
       filter:
         enabled: true
@@ -64,6 +80,10 @@ api:
 payment:
   kafka:
     consumer-group-id: userService-groupId
+
+kafka:
+  bootstrap:
+    servers: ${KAFKA_BOOTSTRAP_SERVERS:ecommerce-kafka:9092}
 
 eureka:
   client:

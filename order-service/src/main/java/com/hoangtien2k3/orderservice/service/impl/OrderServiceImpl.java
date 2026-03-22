@@ -1,6 +1,12 @@
 package com.hoangtien2k3.orderservice.service.impl;
 
+import com.google.gson.Gson;
+import com.hoangtien2k3.orderservice.constant.KafkaConstant;
+import com.hoangtien2k3.orderservice.dto.SagaPaymentRequestDto;
 import com.hoangtien2k3.orderservice.dto.order.OrderDto;
+import com.hoangtien2k3.orderservice.entity.Order;
+import com.hoangtien2k3.orderservice.entity.OrderStatus;
+import com.hoangtien2k3.orderservice.event.EventProducer;
 import com.hoangtien2k3.orderservice.exception.wrapper.CartNotFoundException;
 import com.hoangtien2k3.orderservice.exception.wrapper.OrderNotFoundException;
 import com.hoangtien2k3.orderservice.helper.OrderMappingHelper;
@@ -31,6 +37,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Autowired
     private final CallAPI callAPI;
+
+    @Autowired
+    private final EventProducer eventProducer;
+
+    private final Gson gson = new Gson();
 
     @Override
     public Mono<List<OrderDto>> findAll() {
@@ -109,7 +120,23 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public Mono<OrderDto> save(final OrderDto orderDto) {
         log.info("OrderDto, service; save order");
+        // Ensure new orders start as PENDING
+        orderDto.setOrderStatus(OrderStatus.PENDING);
         return Mono.fromSupplier(() -> OrderMappingHelper.map(orderRepository.save(OrderMappingHelper.map(orderDto))))
+                .flatMap(savedOrderDto -> {
+                    // Publish paymentRequest event to kick off the Saga
+                    SagaPaymentRequestDto request = SagaPaymentRequestDto.builder()
+                            .orderId(savedOrderDto.getOrderId())
+                            .cartId(savedOrderDto.getCartDto() != null ? savedOrderDto.getCartDto().getCartId() : null)
+                            .userId(savedOrderDto.getCartDto() != null ? String.valueOf(savedOrderDto.getCartDto().getUserId()) : null)
+                            .amount(savedOrderDto.getOrderFee())
+                            .orderDesc(savedOrderDto.getOrderDesc())
+                            .build();
+                    return eventProducer.send(KafkaConstant.PAYMENT_REQUEST_TOPIC, gson.toJson(request))
+                            .doOnSuccess(r -> log.info("Published paymentRequest for orderId={}", savedOrderDto.getOrderId()))
+                            .doOnError(e -> log.error("Failed to publish paymentRequest: {}", e.getMessage()))
+                            .thenReturn(savedOrderDto);
+                })
                 .onErrorResume(throwable -> {
                     log.error("Error saving order: {}", throwable.getMessage());
                     return Mono.error(throwable);
@@ -138,6 +165,26 @@ public class OrderServiceImpl implements OrderService {
     public Mono<Void> deleteById(final Integer orderId) {
         log.info("Void, service; delete order by id");
         return Mono.fromRunnable(() -> orderRepository.deleteById(orderId));
+    }
+
+    @Override
+    public Mono<Void> confirmOrder(Integer orderId) {
+        log.info("Confirming order orderId={}", orderId);
+        return Mono.fromRunnable(() -> orderRepository.findById(orderId).ifPresent(order -> {
+            order.setOrderStatus(OrderStatus.CONFIRMED);
+            orderRepository.save(order);
+            log.info("Order {} confirmed", orderId);
+        }));
+    }
+
+    @Override
+    public Mono<Void> cancelOrder(Integer orderId) {
+        log.info("Cancelling order orderId={}", orderId);
+        return Mono.fromRunnable(() -> orderRepository.findById(orderId).ifPresent(order -> {
+            order.setOrderStatus(OrderStatus.CANCELLED);
+            orderRepository.save(order);
+            log.info("Order {} cancelled", orderId);
+        }));
     }
 
 }

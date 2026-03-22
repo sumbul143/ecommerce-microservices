@@ -1,0 +1,43 @@
+# Production multi-stage Dockerfile for Java microservices
+# Usage: docker build -f Dockerfile.production -t my-service --build-arg SERVICE_NAME=user-service .
+# ─── Stage 1: Build ───────────────────────────────────────────────────────────
+FROM maven:3.9.9-eclipse-temurin-17-alpine AS builder
+WORKDIR /build
+# Copy parent pom files first for layer caching
+COPY pom.xml .
+COPY common-lib/pom.xml common-lib/
+# Copy all service pom files
+COPY api-gateway/pom.xml api-gateway/
+COPY discovery-service/pom.xml discovery-service/
+COPY user-service/pom.xml user-service/
+COPY product-service/pom.xml product-service/
+COPY order-service/pom.xml order-service/
+COPY payment-service/pom.xml payment-service/
+COPY inventory-service/pom.xml inventory-service/
+COPY shipping-service/pom.xml shipping-service/
+COPY notification-service/pom.xml notification-service/
+COPY rating-service/pom.xml rating-service/
+COPY search-service/pom.xml search-service/
+COPY promotion-service/pom.xml promotion-service/
+COPY tax-service/pom.xml tax-service/
+COPY favourite-service/pom.xml favourite-service/
+COPY media-service/pom.xml media-service/
+# Pre-download dependencies (cached layer)
+RUN mvn dependency:go-offline -q
+# Copy source code
+COPY common-lib/src common-lib/src
+ARG SERVICE_NAME
+COPY ${SERVICE_NAME}/src ${SERVICE_NAME}/src
+# Build the specific service
+RUN mvn package -pl common-lib,${SERVICE_NAME} -am -DskipTests -q
+
+# ─── Stage 2: Runtime ─────────────────────────────────────────────────────────
+FROM eclipse-temurin:17-jre-alpine
+ARG SERVICE_NAME
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY --from=builder /build/${SERVICE_NAME}/target/*.jar app.jar
+RUN chown appuser:appgroup app.jar
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

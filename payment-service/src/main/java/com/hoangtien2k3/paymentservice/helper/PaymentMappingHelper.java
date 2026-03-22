@@ -13,6 +13,8 @@ public interface PaymentMappingHelper {
                 .paymentStatus(payment.getPaymentStatus())
                 .orderId(payment.getOrderId())
                 .userId(payment.getUserId())
+                .amount(payment.getAmount())
+                .currency(payment.getCurrency())
                 .orderDto(
                         OrderDto.builder()
                                 .orderId(payment.getOrderId())
@@ -30,6 +32,8 @@ public interface PaymentMappingHelper {
                 .userId(paymentDto.getUserId())
                 .isPayed(paymentDto.getIsPayed())
                 .paymentStatus(paymentDto.getPaymentStatus())
+                .amount(paymentDto.getAmount())
+                .currency(paymentDto.getCurrency())
                 .build();
     }
 }

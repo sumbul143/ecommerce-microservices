@@ -1,7 +1,6 @@
 package com.hoangtien2k3.search.viewmodel;
 
 import java.util.List;
-import java.util.Map;
 
 public record ProductListGetVm(
         List<ProductGetVm> products,
@@ -9,7 +8,6 @@ public record ProductListGetVm(
         int pageSize,
         long totalElements,
         int totalPages,
-        boolean isLast,
-        Map<String, Map<String, Long>> aggregations
+        boolean isLast
 ) {
 }

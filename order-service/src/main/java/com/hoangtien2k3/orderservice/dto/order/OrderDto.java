@@ -1,6 +1,7 @@
 package com.hoangtien2k3.orderservice.dto.order;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -9,6 +10,7 @@ import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import com.hoangtien2k3.orderservice.constrant.AppConstant;
 import com.hoangtien2k3.orderservice.dto.product.ProductDto;
+import com.hoangtien2k3.orderservice.entity.OrderStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,6 +25,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Data
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class OrderDto implements Serializable {
 
     @Serial
@@ -40,6 +43,8 @@ public class OrderDto implements Serializable {
     private Double orderFee;
 
     private Integer productId;
+
+    private OrderStatus orderStatus;
 
     @JsonProperty("product")
     @JsonInclude(JsonInclude.Include.NON_NULL)

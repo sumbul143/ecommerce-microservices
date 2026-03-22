@@ -1,0 +1,667 @@
+version: '3.9'
+
+services:
+
+  # =====================================================
+  # DATABASES
+  # =====================================================
+
+  # MySQL - Primary database for most services
+  mysql:
+    image: mysql:8.0
+    container_name: ecommerce-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: ecommerce_db
+      MYSQL_USER: ecommerce_user
+      MYSQL_PASSWORD: ecommerce_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # PostgreSQL - For services using Liquibase migrations
+  postgres:
+    image: postgres:15-alpine
+    container_name: ecommerce-postgres
+    environment:
+      POSTGRES_DB: ecommerce_postgres
+      POSTGRES_USER: ecommerce_user
+      POSTGRES_PASSWORD: ecommerce_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecommerce_user -d ecommerce_postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # MongoDB - Optional NoSQL database
+  mongodb:
+    image: mongo:latest
+    container_name: ecommerce-mongodb
+    volumes:
+      - mongodb_data:/data/db
+      - ./docker/mongodb/init:/docker-entrypoint-initdb.d
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root_password
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # =====================================================
+  # MESSAGE BROKER & COORDINATION
+  # =====================================================
+
+  # Zookeeper - Coordination for Kafka
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: ecommerce-zookeeper
+    hostname: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  # Kafka Broker
+  kafka-broker:
+    image: confluentinc/cp-server:7.5.0
+    container_name: ecommerce-kafka
+    hostname: kafka-broker
+    depends_on:
+      zookeeper:
+        condition: service_started
+    ports:
+      - "9092:9092"
+      - "9101:9101"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-broker:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_METRIC_REPORTERS: io.confluent.metrics.reporter.ConfluentMetricsReporter
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_CONFLUENT_LICENSE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_CONFLUENT_BALANCER_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: localhost
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      CONFLUENT_METRICS_ENABLE: 'false'
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  # Kafka Control Center UI
+  kafka-ui:
+    image: confluentinc/cp-enterprise-control-center:7.5.0
+    container_name: ecommerce-kafka-ui
+    hostname: kafka-ui
+    depends_on:
+      - kafka-broker
+    ports:
+      - "9021:9021"
+    environment:
+      CONTROL_CENTER_BOOTSTRAP_SERVERS: 'kafka-broker:29092'
+      CONTROL_CENTER_REPLICATION_FACTOR: 1
+      CONTROL_CENTER_INTERNAL_TOPICS_PARTITIONS: 1
+      CONTROL_CENTER_MONITORING_INTERCEPTOR_TOPIC_PARTITIONS: 1
+      PORT: 9021
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  # =====================================================
+  # SEARCH ENGINE
+  # =====================================================
+
+  # Elasticsearch - Full-text search for search-service
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.5.0
+    container_name: ecommerce-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: curl -s http://localhost:9200 >/dev/null || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # =====================================================
+  # SERVICE DISCOVERY & GATEWAY
+  # =====================================================
+
+  # Eureka Server - Service Discovery
+  eureka-server:
+    container_name: ecommerce-eureka
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./discovery-service/target/discovery-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8761:8761"
+    environment:
+      SPRING_APPLICATION_NAME: eureka-server
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8761
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: 'false'
+      EUREKA_CLIENT_FETCH_REGISTRY: 'false'
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/eureka/apps"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      - mysql
+      - postgres
+
+  # API Gateway - Spring Cloud Gateway
+  api-gateway:
+    container_name: ecommerce-api-gateway
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./api-gateway/target/api-gateway-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_APPLICATION_NAME: api-gateway
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: 'true'
+      EUREKA_CLIENT_FETCH_REGISTRY: 'true'
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # =====================================================
+  # MICROSERVICES - MySQL Based (8081-8087)
+  # =====================================================
+
+  # User Service - 8081
+  user-service:
+    container_name: ecommerce-user-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./user-service/target/user-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_APPLICATION_NAME: user-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/userservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_JPA_SHOW_SQL: 'false'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Product Service - 8082
+  product-service:
+    container_name: ecommerce-product-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./product-service/target/product-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_APPLICATION_NAME: product-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/productservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_JPA_SHOW_SQL: 'false'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Media Service - 8083 (PostgreSQL)
+  media-service:
+    container_name: ecommerce-media-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./media-service/target/media-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_APPLICATION_NAME: media-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mediaservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_LIQUIBASE_ENABLED: 'true'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Order Service - 8084
+  order-service:
+    container_name: ecommerce-order-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./order-service/target/order-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_APPLICATION_NAME: order-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/orderservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka-broker:
+        condition: service_started
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Payment Service - 8085
+  payment-service:
+    container_name: ecommerce-payment-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./payment-service/target/payment-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_APPLICATION_NAME: payment-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8085
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/paymentservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka-broker:
+        condition: service_started
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Inventory Service - 8086
+  inventory-service:
+    container_name: ecommerce-inventory-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./inventory-service/target/inventory-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_APPLICATION_NAME: inventory-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8086
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/inventoryservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Shipping Service - 8087
+  shipping-service:
+    container_name: ecommerce-shipping-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./shipping-service/target/shipping-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_APPLICATION_NAME: shipping-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8087
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shippingservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Favourite Service - 8088
+  favourite-service:
+    container_name: ecommerce-favourite-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./favourite-service/target/favourite-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8088:8088"
+    environment:
+      SPRING_APPLICATION_NAME: favourite-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8088
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/favouriteservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # =====================================================
+  # MICROSERVICES - PostgreSQL Based (8089-8092)
+  # =====================================================
+
+  # Rating Service - 8089
+  rating-service:
+    container_name: ecommerce-rating-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./rating-service/target/rating-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8089:8089"
+    environment:
+      SPRING_APPLICATION_NAME: rating-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8089
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ratingservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_LIQUIBASE_ENABLED: 'true'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Tax Service - 8090
+  tax-service:
+    container_name: ecommerce-tax-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./tax-service/target/tax-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_APPLICATION_NAME: tax-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8090
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taxservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_LIQUIBASE_ENABLED: 'true'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Promotion Service - 8091
+  promotion-service:
+    container_name: ecommerce-promotion-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./promotion-service/target/promotion-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8091:8091"
+    environment:
+      SPRING_APPLICATION_NAME: promotion-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8091
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/promotionservice
+      SPRING_DATASOURCE_USERNAME: ecommerce_user
+      SPRING_DATASOURCE_PASSWORD: ecommerce_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_LIQUIBASE_ENABLED: 'true'
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # =====================================================
+  # MICROSERVICES - Search & Specialized (8092-8093)
+  # =====================================================
+
+  # Search Service - 8092
+  search-service:
+    container_name: ecommerce-search-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./search-service/target/search-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8092:8092"
+    environment:
+      SPRING_APPLICATION_NAME: search-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8092
+      ELASTICSEARCH_HOST: elasticsearch
+      ELASTICSEARCH_PORT: 9200
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Notification Service - 8093
+  notification-service:
+    container_name: ecommerce-notification-service
+    image: eclipse-temurin:17-jre-alpine
+    working_dir: /app
+    volumes:
+      - ./notification-service/target/notification-service-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8093:8093"
+    environment:
+      SPRING_APPLICATION_NAME: notification-service
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8093
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
+      MAIL_HOST: smtp.gmail.com
+      MAIL_PORT: 587
+      MAIL_USERNAME: ${MAIL_USERNAME:-your-email@gmail.com}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-your-app-password}
+      MAIL_FROM: noreply@ecommerce.com
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka
+    command: java -jar app.jar
+    networks:
+      - ecommerce-network
+    depends_on:
+      kafka-broker:
+        condition: service_started
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # =====================================================
+  # FRONTEND
+  # =====================================================
+
+  # Frontend Application
+  frontend:
+    container_name: ecommerce-frontend
+    image: node:18-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8888
+    command: npm run dev -- --host
+    networks:
+      - ecommerce-network
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+# =====================================================
+# NETWORKS
+# =====================================================
+
+networks:
+  ecommerce-network:
+    driver: bridge
+    name: ecommerce-network
+
+# =====================================================
+# VOLUMES
+# =====================================================
+
+volumes:
+  mysql_data:
+    driver: local
+  postgres_data:
+    driver: local
+  mongodb_data:
+    driver: local
+  elasticsearch_data:
+    driver: local

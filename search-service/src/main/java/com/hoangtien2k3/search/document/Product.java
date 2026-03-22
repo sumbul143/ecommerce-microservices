@@ -1,7 +1,6 @@
 package com.hoangtien2k3.search.document;
 
 import java.time.ZonedDateTime;
-import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,22 +22,23 @@ import org.springframework.data.elasticsearch.annotations.Setting;
 public class Product {
     @Id
     private Long id;
+
     @Field(type = FieldType.Text, analyzer = "autocomplete_index", searchAnalyzer = "autocomplete_search")
     private String name;
-    private String slug;
+
+    private String imageUrl;
+    private String sku;
+
     @Field(type = FieldType.Double)
     private Double price;
-    private Boolean isPublished;
-    private Boolean isVisibleIndividually;
-    private Boolean isAllowedToOrder;
-    private Boolean isFeatured;
-    private Long thumbnailMediaId;
-    @Field(type = FieldType.Text, fielddata = true)
-    private String brand;
+
+    private Integer stock;
+
     @Field(type = FieldType.Keyword)
-    private List<String> categories;
-    @Field(type = FieldType.Keyword)
-    private List<String> attributes;
+    private String category;
+
+    private Long categoryId;
+
     @Field(type = FieldType.Date)
     private ZonedDateTime createdOn;
 }
